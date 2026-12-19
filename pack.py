@@ -8,7 +8,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parent
 MOD = ROOT / "mod"
 FILES = (
-    "LICENSE", "README.md", "client.mjs", "index.cjs", "mod.json",
+    "LICENSE", "README.md", "THIRD-PARTY-NOTICES.txt", "client.mjs", "index.cjs", "mod.json",
     "locales/en.json", "locales/in.json", "locales/vi.json",
     "locales/zh-CN.json", "locales/zh-TW.json",
     "source/changes.patch", "source/upstream.md", "source/verify.mjs",
@@ -28,7 +28,7 @@ def pack():
             source = MOD / name
             if source.resolve() != source or not source.is_file():
                 raise ValueError(f"Missing or linked release input: {name}")
-            info = ZipInfo(name, (2026, 12, 19, 0, 0, 0))
+            info = ZipInfo(name, (2026, 12, 20, 0, 0, 0))
             info.create_system = 0
             archive.writestr(info, source.read_bytes(), compress_type=ZIP_DEFLATED, compresslevel=8)
     print(output.name, hashlib.sha256(output.read_bytes()).hexdigest())

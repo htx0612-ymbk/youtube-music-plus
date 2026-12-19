@@ -2,12 +2,12 @@
 
 适用于 **Folia 桌面版** 的第三方音源。基于 Folia 0.8.4 内置的 YouTube Music 音源修改，保留内置音源，两个入口可以并用。
 
-[下载安装包](https://github.com/htx0612-ymbk/youtube-music-plus/releases/download/v0.1.0/youtube-music-plus-0.1.0.zip) · [版本记录](https://github.com/htx0612-ymbk/youtube-music-plus/releases) · [反馈问题](https://github.com/htx0612-ymbk/youtube-music-plus/issues)
+[下载安装包](https://github.com/htx0612-ymbk/youtube-music-plus/releases/download/v0.1.1/youtube-music-plus-0.1.1.zip) · [版本记录](https://github.com/htx0612-ymbk/youtube-music-plus/releases) · [反馈问题](https://github.com/htx0612-ymbk/youtube-music-plus/issues)
 
 ## 安装
 
 1. 在 Folia 桌面版打开「设置 → 模组」，启用模组系统及社区模组。
-2. 下载 Release 附件 **youtube-music-plus-0.1.0.zip**，直接从 ZIP 安装。GitHub 自动生成的 Source code 压缩包用于查看仓库源码，不能直接装入 Folia。
+2. 下载 Release 附件 **youtube-music-plus-0.1.1.zip**，直接从 ZIP 安装。GitHub 自动生成的 Source code 压缩包用于查看仓库源码，不能直接装入 Folia。
 3. 查看未签名模组的权限提示，确认信任后启用。在资料库选择 **YT Music Plus**，按提示在新开的浏览器窗口登录。需要可使用 YouTube Music 的账号和受支持的浏览器，例如 Chrome 或 Edge。
 4. 想恢复原来的使用方式，切回内置 YT Music 即可。移除 Plus 前可在 Plus 中退出登录，在模组设置中清除其本地数据。
 
@@ -39,10 +39,10 @@ node mod/source/verify.mjs
 python pack.py
 ```
 
-v0.1.0 安装包 SHA-256 为 `71895296ab53bb125851c34d87bb4811d39901663e51e0553d3c16d9ede52d6c`。不同 zlib 版本可能产生不同压缩结果。
+v0.1.1 安装包 SHA-256 为 `60c753452fb4325e479837a519435ab59165647ccc79b5d4c8034344a6c02643`。不同 zlib 版本可能产生不同压缩结果。
 
 ## 来源和许可
 
 基于 [Folia 0.8.4 的 YTM 音源](https://github.com/chthollyphile/folia-major/tree/72aba91dc2cb727eead2769a7adc7b8bb4021517/sources/ytm)，感谢 Folia 项目及贡献者。2026-12-19 由 htx0612-ymbk 在 AI 辅助下修改。遵循 [GNU AGPL v3](LICENSE)。本项目为社区作品，与 Folia、Google 及 YouTube 官方无隶属关系。
 
-[上游说明](mod/source/upstream.md) 记录的是内置版本。随附的 vendor 文件来自原版，直接依赖包括 [youtubei.js 18.1.0](https://github.com/LuanRT/YouTube.js)、[googlevideo 4.1.1](https://github.com/LuanRT/googlevideo) 和 [bgutils-js 4.0.3](https://github.com/LuanRT/BgUtils)，各自保留原许可。参见[上游依赖清单](https://github.com/chthollyphile/folia-major/blob/72aba91dc2cb727eead2769a7adc7b8bb4021517/sources/ytm/package.json)和[构建说明](https://github.com/chthollyphile/folia-major/blob/72aba91dc2cb727eead2769a7adc7b8bb4021517/dev/sources/README.md)。
+[上游说明](mod/source/upstream.md) 记录的是内置版本。随附的 vendor 文件来自原版，直接依赖包括 [youtubei.js 18.1.0](https://github.com/LuanRT/YouTube.js)、[googlevideo 4.1.1](https://github.com/LuanRT/googlevideo) 和 [bgutils-js 4.0.3](https://github.com/LuanRT/BgUtils)，各自保留[原许可](mod/THIRD-PARTY-NOTICES.txt)。参见[上游依赖清单](https://github.com/chthollyphile/folia-major/blob/72aba91dc2cb727eead2769a7adc7b8bb4021517/sources/ytm/package.json)和[构建说明](https://github.com/chthollyphile/folia-major/blob/72aba91dc2cb727eead2769a7adc7b8bb4021517/dev/sources/README.md)。

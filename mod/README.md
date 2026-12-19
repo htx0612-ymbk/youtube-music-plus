@@ -1,6 +1,6 @@
-# YouTube Music Plus 0.1.0
+# YouTube Music Plus 0.1.1
 
-第三方 Folium 2 桌面音源测试版，基于 Folia 0.8.4 内置 YTM，非官方发行。修改者 htx0612-ymbk，AI 辅助开发，2026-12-19。按上游 GNU AGPL v3 授权，见 LICENSE。
+第三方 Folium 2 桌面音源测试版，基于 Folia 0.8.4 内置 YTM，非官方发行。修改者 htx0612-ymbk，AI 辅助开发，2026-12-19，2026-12-20 补充许可与反馈信息。按上游 GNU AGPL v3 授权，见 LICENSE。
 
 ## 安装和验证
 
@@ -8,6 +8,12 @@
 2. 启用 YouTube Music Plus。在音源列表选择 YT Music Plus，按提示独立登录。原 YT Music 可继续使用。两者的账户、登录目录和网络分区分别管理。卸载前可在 Plus 中退出并清除模组数据。
 3. 观察推荐中的个性化合辑、歌单，打开合辑检查曲目。在探索中打开平台返回的专辑，检查曲目。具体内容因账号、地区而异。原生推荐墙在 0.8.4 按歌单打开推荐集合，因此专辑仅通过探索提供。专辑收藏为空时保持为空。
 4. 切回内置音源检查状态。遇到问题可禁用 Plus，记录宿主版本和现象即可，请勿公开登录凭据。
+
+## 数据与网络
+
+登录、搜索、推荐、播放和资料库功能会访问 Google、YouTube 及其媒体服务。通过独立的浏览器目录登录，使用宿主提供的加密服务保存本地登录会话。播放时沿用内置 YTM 的方案，在隔离页面执行 YouTube 播放器和 Google BotGuard 脚本。未增加向模组维护者上传数据的服务。
+
+[源码仓库](https://github.com/htx0612-ymbk/youtube-music-plus) · [问题反馈](https://github.com/htx0612-ymbk/youtube-music-plus/issues) · [第三方许可](THIRD-PARTY-NOTICES.txt)
 
 ## 代码与范围
 

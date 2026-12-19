@@ -2,7 +2,7 @@
   "folium": 2,
   "id": "youtube-music-plus",
   "name": "YouTube Music Plus",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": "htx0612-ymbk · based on Folia YTM",
   "description": "非官方桌面音源。独立登录，支持个性化合辑、首页翻页和探索页推荐专辑。可与内置 YT Music 并用。",
   "client": "client.mjs",
@@ -30,5 +30,7 @@
         "mutations@1"
       ]
     }
-  ]
+  ],
+  "repository": "https://github.com/htx0612-ymbk/youtube-music-plus",
+  "bugs": "https://github.com/htx0612-ymbk/youtube-music-plus/issues"
 }
