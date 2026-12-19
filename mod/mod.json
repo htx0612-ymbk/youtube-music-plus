@@ -1,0 +1,34 @@
+{
+  "folium": 2,
+  "id": "youtube-music-plus",
+  "name": "YouTube Music Plus",
+  "version": "0.1.0",
+  "author": "htx0612-ymbk · based on Folia YTM",
+  "description": "非官方桌面音源。独立登录，支持个性化合辑、首页翻页和探索页推荐专辑。可与内置 YT Music 并用。",
+  "client": "client.mjs",
+  "main": "index.cjs",
+  "locales": "locales",
+  "sources": [
+    {
+      "id": "plus",
+      "name": {
+        "zh-CN": "YouTube Music Plus",
+        "en": "YouTube Music Plus",
+        "in": "YouTube Music Plus",
+        "vi": "YouTube Music Plus"
+      },
+      "requires": [
+        "search@1",
+        "songs@1",
+        "playback.audio@1",
+        "lyrics@1",
+        "auth@1",
+        "library@1",
+        "catalog@1",
+        "explore@1",
+        "recommendations@1",
+        "mutations@1"
+      ]
+    }
+  ]
+}

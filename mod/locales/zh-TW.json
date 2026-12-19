@@ -1,0 +1,14 @@
+{
+  "name": {
+    "short": "YT Music Plus"
+  },
+  "login": {
+    "title": "登入 YouTube Music Plus",
+    "note": "會開啟一個單獨的瀏覽器視窗。在裡面登入 Google，看到 YouTube Music 顯示你的帳號後，關掉那個視窗。",
+    "noteMac": "會開啟一個單獨的瀏覽器視窗。在裡面登入 Google，看到 YouTube Music 顯示你的帳號後，退出那個瀏覽器（⌘Q）。",
+    "noBrowser": "登入 YouTube Music 需要安裝 Chrome（Beta、Dev、Canary 版也可以）、Edge、Chromium、Brave 或 Helium。Windows 上也可以把便攜版 Chrome、Edge、Brave 設為預設瀏覽器（需是 chrome.exe、msedge.exe、brave.exe 本身，不是啟動器）。",
+    "unfinished": "請登入後再關閉瀏覽器"
+  },
+  "exploreSimilar": "與《{{name}}》相似",
+  "pageLanguage": "簡體"
+}

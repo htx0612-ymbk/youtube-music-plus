@@ -1,0 +1,729 @@
+--- a/client.mjs
++++ b/client.mjs
+@@ -519,7 +519,7 @@
+ 	"最近播放的音乐",
+ 	"Recently played",
+ 	"Diputar baru-baru ini",
+-	"再听一遍",
++	"再听一遍", "再听一次", "再聽一次", "最近播放", "最近播放的音樂",
+ 	"Listen again",
+ 	"老歌重温",
+ 	"Forgotten favorites"
+@@ -535,11 +535,7 @@
+ 	lastPageRead = answer.catch(() => void 0);
+ 	return answer;
+ };
+-let firstPage = null;
+-/** Forgets that page: its entries are one account's, named in the language it was read in. */
+-const forgetYtmMusicPage = () => {
+-	firstPage = null;
+-};
++const forgetYtmMusicPage = () => { pagesRead++; radios=noRadios(); };
+ const RADIOS_A_PAGE = 3;
+ const MAX_RADIOS = 12;
+ const RADIO_BATCH = 12;
+@@ -583,7 +579,7 @@
+ 		})));
+ 		console.log(`[Ytm] Explore radio of ${seed.id}: a shelf of ${songs.length} songs (${listed.length} read)`);
+ 		return {
+-			id: `ytm-shelf-${++sectionsRead}`,
++			id: `plus-shelf-${++sectionsRead}`,
+ 			title: similarTo(listed.find((song) => song.id === seed.id)?.name || seed.name),
+ 			items: own.songs.get(seed.id).slice(0, RADIO_BATCH),
+ 			...songs.length > RADIO_BATCH ? { moreCursor: radioCursor(seed.id, RADIO_BATCH) } : {},
+@@ -610,10 +606,6 @@
+ 	radios = noRadios();
+ 	addSeeds(listened);
+ 	const asked = afterTheLast(() => requestYtm("explore", {}));
+-	firstPage = asked;
+-	asked.catch(() => {
+-		if (firstPage === asked) firstPage = null;
+-	});
+ 	return asked;
+ };
+ let similarTo = (name) => name;
+@@ -655,15 +647,15 @@
+ 		if (!stands && cursor) return { sections: [] };
+ 		const isOwnListening = (section) => LISTENING_RECORD_HEADINGS.has(section.title);
+ 		const sections = page.sections.filter((section) => !isOwnListening(section)).map((section) => ({
+-			id: `ytm-shelf-${++sectionsRead}`,
++			id: `plus-shelf-${++sectionsRead}`,
+ 			title: section.title,
+ 			items: section.items.map(toItem)
+ 		}));
+ 		if (stands) addSeeds([...songsOf(page.sections.filter(isOwnListening)), ...songsOf(page.sections.filter((section) => !isOwnListening(section)))]);
+-		console.log(`[Ytm] Explore page${cursor ? " (further shelves)" : ""}: ${sections.length} shelves, ${sections.reduce((sum, section) => sum + section.items.length, 0)} entries; ${page.sections.length - sections.length} shelves of the account's own listening left out`);
++		console.log(`[Ytm] Explore page${cursor ? " (further shelves)" : ""}: ${sections.length} shelves, ${sections.reduce((sum, section) => sum + section.items.length, 0)} entries`);
+ 		const nextCursor = !stands ? void 0 : page.continuation ? stamped(page.continuation) : hasRadiosLeft() ? radioPageCursor() : void 0;
+ 		return {
+-			sections: [...shelves, ...sections],
++			sections: [...sections, ...shelves],
+ 			...nextCursor ? { nextCursor } : {}
+ 		};
+ 	},
+@@ -688,27 +680,6 @@
+ 		const { songs: found } = await requestYtm("song_versions", { ids: ids.join(",") });
+ 		return Object.fromEntries(Object.entries(found).map(([id, song]) => [id, song && normalizeYtmSong(song)]));
+ 	}
+-};
+-/**
+-* The playlists and mixes on the account's music page, in the page's order, each once; the shelves
+-* of the account's own listening are left out, as on the explore page. They are taken from the
+-* page as it was last read for the explore page, whatever its age: a read from the start made
+-* here would end the tokens the explore page holds. Only where no read is at hand is the page
+-* read here, counted as a read from the start like any other.
+-*/
+-const ytmMusicPagePlaylists = async () => {
+-	const atHand = firstPage !== null;
+-	const page = await (firstPage ?? askFirstPage(ytmListenedSeeds()));
+-	const lists = /* @__PURE__ */ new Map();
+-	for (const section of page.sections) {
+-		if (LISTENING_RECORD_HEADINGS.has(section.title)) continue;
+-		for (const item of section.items) {
+-			if (item.kind !== "collection" || item.collection.type !== "playlist" || lists.has(item.collection.id)) continue;
+-			lists.set(item.collection.id, normalizeYtmCollection(item.collection, "playlist"));
+-		}
+-	}
+-	console.log(`[Ytm] Music page playlists: ${lists.size} playlists and mixes on ${page.sections.length} shelves (${atHand ? "the page as it was last read for the explore page" : "the page read here"})`);
+-	return [...lists.values()];
+ };
+ //#endregion
+ //#region sources/ytm/client/ytmMutations.ts
+@@ -867,14 +838,16 @@
+ 		return {};
+ 	},
+ 	async getRecommendedCollections(limit) {
+-		const lists = await ytmMusicPagePlaylists().catch((error) => {
+-			if (isOffline(error)) throw error;
+-			console.warn(`[Ytm] Recommended playlists: the music page could not be read (${wordsOf(error)}); the tab goes on without them`);
+-			return [];
+-		});
+-		console.log(`[Ytm] Recommended playlists: ${Math.min(lists.length, limit)} of the ${lists.length} playlists and mixes of the music page`);
+-		return lists.slice(0, limit);
+-	}
++        const page = await requestYtm('explore', { surface: 'recommendations' });
++        if (!page.items.length) throw ytmError('unavailable', 'No YouTube Music home collections were returned');
++        // Stock 0.8.4 routes recommendation cards as playlists. Keep albums in explore@1.
++        return page.items.filter(item => item.type === "playlist").slice(0, limit).map(item => {
++            const collection = normalizeYtmCollection(item, item.type);
++            const title = item.description || 'YouTube Music';
++            const label = item.mix ? '个性化合辑' : '';
++            return { ...collection, description: label && !title.includes(label) ? label + ' · ' + title : title };
++        });
++    },
+ };
+ //#endregion
+ //#region sources/ytm/client/ytmLoginFailure.ts
+@@ -968,8 +941,8 @@
+ 	};
+ 	connectYtmExplore((name) => env.text("exploreSimilar", { name }));
+ 	return {
+-		id: "ytm",
+-		displayName: "YouTube Music",
++		id: "plus",
++		displayName: "YouTube Music Plus",
+ 		shortName: env.text("name.short"),
+ 		mark: {
+ 			letter: "Y",
+@@ -1136,7 +1109,7 @@
+ 	});
+ 	let store = null;
+ 	try {
+-		store = folium.sources.pageStore("ytm");
++		store = folium.sources.pageStore("plus");
+ 	} catch {}
+ 	let handle = null;
+ 	if (store) connectYtmAccount(store, () => handle?.changed());
+--- a/index.cjs
++++ b/index.cjs
+@@ -1899,168 +1899,281 @@
+ }));
+ //#endregion
+ //#region sources/ytm/main/webExplore.cjs
+-var require_webExplore = /* @__PURE__ */ __commonJSMin(((exports, module) => {
+-	const { VIDEO_ID } = require_tiles();
+-	const { thumbnailUrl } = require_catalog();
+-	const { describeError, toErrorResult } = require_errors();
+-	const { videoFieldsOf } = require_songVersion();
+-	const HOME = "FEmusic_home";
+-	const LATER_PAGES = ["FEmusic_explore", "FEmusic_charts"];
+-	const LIST_ID = /^[\w-]{2,128}$/;
+-	const ARTIST_ID = /^UC[\w-]{10,62}$/;
+-	const textOf = (node) => (Array.isArray(node?.runs) ? node.runs.map((run) => run?.text ?? "").join("") : "").trim();
+-	const pageTypeOf = (endpoint) => endpoint?.browseEndpoint?.browseEndpointContextSupportedConfigs?.browseEndpointContextMusicConfig?.pageType;
+-	const artistsOf = (line) => (Array.isArray(line?.runs) ? line.runs : []).filter((run) => ARTIST_ID.test(run?.navigationEndpoint?.browseEndpoint?.browseId ?? "") && run.text?.trim()).map((run) => ({
+-		id: pageTypeOf(run.navigationEndpoint) === "MUSIC_PAGE_TYPE_ARTIST" ? run.navigationEndpoint.browseEndpoint.browseId : "",
+-		name: run.text.trim()
+-	}));
+-	function entryLeadingTo(endpoint, { name, coverUrl, artists, albumLine }) {
+-		const videoId = endpoint.watchEndpoint?.videoId;
+-		if (videoId !== void 0) {
+-			if (typeof videoId !== "string" || !VIDEO_ID.test(videoId)) return null;
+-			const album = (Array.isArray(albumLine?.runs) ? albumLine.runs : []).find((run) => pageTypeOf(run?.navigationEndpoint) === "MUSIC_PAGE_TYPE_ALBUM")?.navigationEndpoint.browseEndpoint.browseId;
+-			return {
+-				kind: "song",
+-				song: {
+-					id: videoId,
+-					name,
+-					artists,
+-					album: {
+-						id: album ?? "",
+-						name: album ? textOf(albumLine) : "",
+-						coverUrl
+-					},
+-					durationMs: 0,
+-					...videoFieldsOf(endpoint.watchEndpoint)
+-				}
+-			};
+-		}
+-		const played = endpoint.watchPlaylistEndpoint?.playlistId;
+-		if (played !== void 0) {
+-			if (typeof played !== "string" || !LIST_ID.test(played)) return null;
+-			return {
+-				kind: "collection",
+-				collection: {
+-					id: played,
+-					type: "playlist",
+-					name,
+-					coverUrl,
+-					...played.startsWith("RD") ? { mix: true } : {}
+-				}
+-			};
+-		}
+-		const id = endpoint.browseEndpoint?.browseId;
+-		if (typeof id !== "string") return null;
+-		switch (pageTypeOf(endpoint)) {
+-			case "MUSIC_PAGE_TYPE_ALBUM": return id.startsWith("MPRE") && LIST_ID.test(id) ? {
+-				kind: "collection",
+-				collection: {
+-					id,
+-					type: "album",
+-					name,
+-					coverUrl,
+-					artists
+-				}
+-			} : null;
+-			case "MUSIC_PAGE_TYPE_PLAYLIST": {
+-				const playlistId = id.slice(2);
+-				if (!id.startsWith("VL") || !LIST_ID.test(playlistId)) return null;
+-				return {
+-					kind: "collection",
+-					collection: {
+-						id: playlistId,
+-						type: "playlist",
+-						name,
+-						coverUrl,
+-						...playlistId === "LM" ? { isLiked: true } : {}
+-					}
+-				};
+-			}
+-			case "MUSIC_PAGE_TYPE_ARTIST": return ARTIST_ID.test(id) ? {
+-				kind: "collection",
+-				collection: {
+-					id,
+-					type: "artist",
+-					name,
+-					coverUrl
+-				}
+-			} : null;
+-			default: return null;
+-		}
+-	}
+-	function exploreItemFromEntry(entry) {
+-		const card = entry?.musicTwoRowItemRenderer;
+-		const row = entry?.musicResponsiveListItemRenderer;
+-		const columns = (Array.isArray(row?.flexColumns) ? row.flexColumns : []).map((column) => column?.musicResponsiveListItemFlexColumnRenderer?.text);
+-		const title = card ? card.title : columns[0];
+-		const name = textOf(title);
+-		const endpoint = (card ?? row)?.navigationEndpoint ?? title?.runs?.[0]?.navigationEndpoint;
+-		if (!name || !endpoint) return null;
+-		const thumbnails = (card?.thumbnailRenderer ?? row?.thumbnail)?.musicThumbnailRenderer?.thumbnail?.thumbnails;
+-		const coverUrl = thumbnailUrl(thumbnails);
+-		const item = entryLeadingTo(endpoint, {
+-			name,
+-			coverUrl,
+-			artists: artistsOf(card ? card.subtitle : columns[1]),
+-			albumLine: columns[2]
+-		});
+-		const isWide = (Array.isArray(thumbnails) ? thumbnails : []).some((picture) => picture?.width > picture?.height);
+-		return item && isWide ? {
+-			...item,
+-			wideCoverUrl: coverUrl
+-		} : item;
+-	}
+-	function readWebShelves(data) {
+-		const list = data?.contents?.singleColumnBrowseResultsRenderer?.tabs?.[0]?.tabRenderer?.content?.sectionListRenderer ?? data?.continuationContents?.sectionListContinuation;
+-		const sections = (Array.isArray(list?.contents) ? list.contents : []).flatMap((shelf) => {
+-			const carousel = shelf?.musicCarouselShelfRenderer;
+-			const items = (Array.isArray(carousel?.contents) ? carousel.contents : []).map(exploreItemFromEntry).filter(Boolean);
+-			return items.length > 0 ? [{
+-				title: textOf(carousel.header?.musicCarouselShelfBasicHeaderRenderer?.title),
+-				items
+-			}] : [];
+-		});
+-		const continuation = list?.continuations?.[0]?.nextContinuationData?.continuation;
+-		return {
+-			sections,
+-			...typeof continuation === "string" && continuation ? { continuation } : {}
+-		};
+-	}
+-	const shelfKey = (section) => JSON.stringify([section.title, ...section.items.map((item) => item.kind === "song" ? `song:${item.song.id}` : `${item.collection.type}:${item.collection.id}`).sort()]);
+-	function createWebExplore({ browse, log = (...args) => console.log(...args), warn = (...args) => console.warn(...args) }) {
+-		let answered = /* @__PURE__ */ new Set();
+-		async function page(continuation) {
+-			if (!continuation) answered = /* @__PURE__ */ new Set();
+-			const own = answered;
+-			const later = LATER_PAGES.indexOf(continuation);
+-			const isFurtherPart = Boolean(continuation) && later < 0;
+-			const browseId = later >= 0 ? continuation : HOME;
+-			const read = readWebShelves(await browse(isFurtherPart ? { continuation } : { browseId }).catch((error) => {
+-				const { code } = toErrorResult(error).error;
+-				if (later < 0 || code === "auth-required" || code === "network") throw error;
+-				warn(`[Ytm] Explore page as the web client (${browseId}) could not be read: ${describeError(error)}; it is passed over`);
+-				return {};
+-			}));
+-			const sections = read.sections.filter((section) => {
+-				const key = shelfKey(section);
+-				if (own.has(key)) return false;
+-				own.add(key);
+-				return true;
+-			});
+-			const next = later >= 0 ? LATER_PAGES[later + 1] : read.continuation ?? LATER_PAGES[0];
+-			log(`[Ytm] Explore page as the web client (${browseId}${isFurtherPart ? ", a further part" : ""}): ${sections.length} shelves, ${sections.reduce((sum, section) => sum + section.items.length, 0)} entries; ${read.sections.length - sections.length} shelves met before left out; ${next ? "a page follows" : "the last page"}`);
+-			return {
+-				sections,
+-				...next ? { continuation: next } : {}
+-			};
+-		}
+-		return { page };
+-	}
+-	module.exports = {
+-		createWebExplore,
+-		exploreItemFromEntry,
+-		readWebShelves
+-	};
++var require_webExplore = __commonJSMin(((exports, module) => {
++const { VIDEO_ID } = require_tiles();
++const { thumbnailUrl } = require_catalog();
++const { describeError, toErrorResult } = require_errors();
++const { videoFieldsOf } = require_songVersion();
++
++// electron/ytm/webExplore.cjs
++// The explore page of the account of the web sign-in: YouTube Music's own pages as its web
++// client is given them (raw browse JSON), read into the wire shapes of the `explore` operation's
++// answer. The home feed comes first, a part a request; after its last part the explore page and
++// the charts page, a page each. The layouts read here are those of the answers a guest was given
++// on 2026-10-08; of an account's answers only the counts were at hand (the same layouts, and a
++// shelf of podcast episodes, which is left out).
++
++const HOME = 'FEmusic_home';
++// The pages after the home feed, in this order. A page is asked for by its name here, which the
++// page before it hands out as its `continuation`: no token of YouTube's is such a name.
++const LATER_PAGES = ['FEmusic_explore', 'FEmusic_charts'];
++
++const LIST_ID = /^[\w-]{2,128}$/;
++const ARTIST_ID = /^UC[\w-]{10,62}$/;
++
++const textOf = node => typeof node?.simpleText === 'string' ? node.simpleText.trim() : (Array.isArray(node?.runs) ? node.runs.map(run => run?.text ?? '').join('') : '').trim();
++
++const pageTypeOf = endpoint => endpoint?.browseEndpoint?.browseEndpointContextSupportedConfigs?.browseEndpointContextMusicConfig?.pageType;
++
++// The artists a line names with a link. One linked to an artist's page has that page's id; one
++// linked to another channel (a video's uploader) is a name alone, with no id. A name the
++// line gives without a link cannot be told from the words around it, and is left out.
++const artistsOf = line => (Array.isArray(line?.runs) ? line.runs : [])
++  .filter(run => ARTIST_ID.test(run?.navigationEndpoint?.browseEndpoint?.browseId ?? '') && run.text?.trim())
++  .map(run => ({
++    id: pageTypeOf(run.navigationEndpoint) === 'MUSIC_PAGE_TYPE_ARTIST' ? run.navigationEndpoint.browseEndpoint.browseId : '',
++    name: run.text.trim(),
++  }));
++
++// What an entry stands for, told by where it leads: a video is a song to play; a list that
++// plays instead of opening is a mix where its id begins with RD (a mix has no page of its own:
++// it is the queue YouTube makes up for its id), else a playlist with a page; a page is an
++// album, a playlist or an artist. Null for a page of any other kind (a podcast episode, a
++// channel that is no artist's).
++function entryLeadingTo(endpoint, { name, coverUrl, artists, albumLine }) {
++  const videoId = endpoint.watchEndpoint?.videoId;
++  if (videoId !== undefined) {
++    if (typeof videoId !== 'string' || !VIDEO_ID.test(videoId)) return null;
++    const album = (Array.isArray(albumLine?.runs) ? albumLine.runs : [])
++      .find(run => pageTypeOf(run?.navigationEndpoint) === 'MUSIC_PAGE_TYPE_ALBUM')?.navigationEndpoint.browseEndpoint.browseId;
++    // (No entry of these pages says how long its song is.)
++    return {
++      kind: 'song',
++      song: {
++        id: videoId, name, artists, album: { id: album ?? '', name: album ? many(albumLine?.runs).find(run => run?.navigationEndpoint?.browseEndpoint?.browseId === album)?.text ?? '' : '', coverUrl }, durationMs: 0,
++        ...videoFieldsOf(endpoint.watchEndpoint),
++      },
++    };
++  }
++  const played = endpoint.watchPlaylistEndpoint?.playlistId;
++  if (played !== undefined) {
++    if (typeof played !== 'string' || !LIST_ID.test(played)) return null;
++    return { kind: 'collection', collection: { id: played, type: 'playlist', name, coverUrl, ...(played.startsWith('RD') ? { mix: true } : {}) } };
++  }
++  const id = endpoint.browseEndpoint?.browseId;
++  if (typeof id !== 'string') return null;
++  switch (pageTypeOf(endpoint)) {
++    case 'MUSIC_PAGE_TYPE_ALBUM':
++      return id.startsWith('MPRE') && LIST_ID.test(id) ? { kind: 'collection', collection: { id, type: 'album', name, coverUrl, artists } } : null;
++    case 'MUSIC_PAGE_TYPE_PLAYLIST': {
++      // A playlist's page is named VL and the list's id. (LM is the liked-music list, and is marked as it.)
++      const playlistId = id.slice(2);
++      if (!id.startsWith('VL') || !LIST_ID.test(playlistId)) return null;
++      return { kind: 'collection', collection: { id: playlistId, type: 'playlist', name, coverUrl, ...(playlistId.startsWith('RD') ? { mix: true } : {}), ...(playlistId === 'LM' ? { isLiked: true } : {}) } };
++    }
++    case 'MUSIC_PAGE_TYPE_ARTIST':
++      return ARTIST_ID.test(id) ? { kind: 'collection', collection: { id, type: 'artist', name, coverUrl } } : null;
++    default:
++      return null;
++  }
++}
++
++// One entry of a shelf as an item of the explore page, or null for what the page does not show
++// (a podcast episode, a link to a mood or a genre, anything in a layout not known here). An
++// entry comes in one of two layouts, a card of two rows or a row of a list, and a layout does
++// not say the kind (the rows of the explore page are songs, those of the charts page artists).
++function exploreItemFromEntry(entry) {
++  const card = entry?.musicTwoRowItemRenderer;
++  const row = entry?.musicResponsiveListItemRenderer;
++  const columns = (Array.isArray(row?.flexColumns) ? row.flexColumns : []).map(column => column?.musicResponsiveListItemFlexColumnRenderer?.text);
++  const title = card ? card.title : columns[0];
++  const name = textOf(title);
++  // The row of a song leads nowhere itself: its title does.
++  const source = card ?? row;
++  const play = (source?.thumbnailOverlay ?? source?.overlay)?.musicItemThumbnailOverlayRenderer?.content?.musicPlayButtonRenderer?.playNavigationEndpoint;
++  const direct = source?.navigationEndpoint ?? title?.runs?.[0]?.navigationEndpoint;
++  let endpoint = direct ?? play;
++  if (!name || !endpoint) return null;
++  const browseId = endpoint.browseEndpoint?.browseId;
++  if (typeof browseId === 'string' && !pageTypeOf(endpoint) && /^(MPRE|VL)/.test(browseId)) {
++    const pageType = browseId.startsWith('MPRE') ? 'MUSIC_PAGE_TYPE_ALBUM' : 'MUSIC_PAGE_TYPE_PLAYLIST';
++    endpoint = { browseEndpoint: { browseId, browseEndpointContextSupportedConfigs: { browseEndpointContextMusicConfig: { pageType } } } };
++  }
++  const watch = endpoint.watchEndpoint;
++  const mixId = watch?.playlistId;
++  if (typeof mixId === 'string' && LIST_ID.test(mixId) && mixId.startsWith('RD')
++    && (!watch.videoId || (card && /^RD(?:TMAK|CLAK|MM)/.test(mixId) && !watch.watchEndpointMusicSupportedConfigs?.watchEndpointMusicConfig?.musicVideoType))) {
++    endpoint = { watchPlaylistEndpoint: { playlistId: mixId } };
++  }
++  const thumbnails = (card?.thumbnailRenderer ?? row?.thumbnail)?.musicThumbnailRenderer?.thumbnail?.thumbnails;
++  const coverUrl = thumbnailUrl(thumbnails);
++  const albumLine = columns.slice(1).find(line => many(line?.runs).some(run => pageTypeOf(run?.navigationEndpoint) === 'MUSIC_PAGE_TYPE_ALBUM'));
++  const item = entryLeadingTo(endpoint, { name, coverUrl, artists: artistsOf(card ? card.subtitle : columns[1]), albumLine });
++  if (item?.collection?.mix && typeof watch?.videoId === 'string' && VIDEO_ID.test(watch.videoId)) item.collection.videoId = watch.videoId;
++  // A video shows a still of itself, 16:9 (800 × 450 on a card, 400 × 225 in a row), anything
++  // else a square picture. An entry with a wide picture names it, for a layout to keep the
++  // picture's proportions.
++  const isWide = (Array.isArray(thumbnails) ? thumbnails : []).some(picture => picture?.width > picture?.height);
++  return item && isWide ? { ...item, wideCoverUrl: coverUrl } : item;
++}
++
++// Home recommendations have their own walk. Do not reset Explore's deduplication set or
++// consume its next-page cursor. Only follow continuations of the signed-in Music home tab.
++const SUPER_MIX = 'RDTMAK5uy_kset8DisdE7LSD4TNjEVvrKRTmG7a56sY';
++const many = value => Array.isArray(value) ? value : [];
++function homeSections(data) {
++  const contents = data?.contents;
++  const browse = contents?.singleColumnBrowseResultsRenderer ?? contents?.twoColumnBrowseResultsRenderer;
++  const tabs = many(browse?.tabs).map(t => t?.tabRenderer).filter(t => t?.content?.sectionListRenderer);
++  const list = data?.continuationContents?.sectionListContinuation
++    ?? (tabs.find(t => t.selected) ?? tabs[0])?.content?.sectionListRenderer ?? contents?.sectionListRenderer;
++  const appended = [...many(data?.onResponseReceivedActions), ...many(data?.onResponseReceivedEndpoints)]
++    .flatMap(action => many(action?.appendContinuationItemsAction?.continuationItems));
++  const rows = [...many(list?.contents), ...appended];
++  const panels = rows.flatMap(row => row?.itemSectionRenderer ? many(row.itemSectionRenderer.contents) : [row]);
++  const sections = [];
++  for (const panel of panels) {
++    const shelf = panel?.musicCarouselShelfRenderer ?? panel?.musicShelfRenderer ?? panel?.gridRenderer;
++    if (!shelf) continue;
++    const heading = shelf.header?.musicCarouselShelfBasicHeaderRenderer ?? shelf.header?.gridHeaderRenderer ?? shelf;
++    const title = textOf(heading.title);
++    const items = many(shelf.contents ?? shelf.items).map(exploreItemFromEntry).filter(Boolean);
++    if (items.length) sections.push({ title, items });
++  }
++  const next = many(list?.continuations).map(c => c?.nextContinuationData?.continuation ?? c?.reloadContinuationData?.continuation).find(Boolean)
++    ?? rows.map(r => r?.continuationItemRenderer?.continuationEndpoint?.continuationCommand?.token).find(Boolean);
++  return { sections, ...(typeof next === 'string' && next && next.length <= 8192 ? { continuation: next } : {}) };
++}
++
++// Resolve the public Supermix list identifier through the user's own session. Never fabricate
++// a playable card when Music doesn't return a title and a non-empty track list.
++function superMixCard(data) {
++  const b = data?.contents?.twoColumnBrowseResultsRenderer ?? data?.contents?.singleColumnBrowseResultsRenderer;
++  const panels = [...many(b?.tabs).flatMap(t => many(t?.tabRenderer?.content?.sectionListRenderer?.contents)),
++    ...many(b?.secondaryContents?.sectionListRenderer?.contents)];
++  const header = [data?.header, ...panels].map(p => p?.musicResponsiveHeaderRenderer ?? p?.musicDetailHeaderRenderer).find(Boolean);
++  const entries = panels.flatMap(p => many(p?.musicPlaylistShelfRenderer?.contents));
++  const name = textOf(header?.title);
++  const song = entries.map(e => e?.musicResponsiveListItemRenderer).find(r => r?.playlistItemData?.videoId);
++  if (!name || !song) return null;
++  const coverUrl = thumbnailUrl(header?.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails)
++    || thumbnailUrl(song.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails);
++  return { id: SUPER_MIX, name, type: 'playlist', mix: true, coverUrl, description: 'YouTube Music' };
++}
++
++async function homeRecommendations(browse, log, now, isSignedOut) {
++  const lists = new Map(), fromSongs = new Map(), visited = new Set();
++  let cursor, pages = 0;
++  const started = now();
++  const groups = [];
++  for (let i = 0; i < 7; i++) {
++    let page;
++    try {
++      page = homeSections(await browse(cursor ? { continuation: cursor } : { browseId: HOME }));
++    } catch (error) {
++      if (!i || isSignedOut(error) || toErrorResult(error).error.code === 'auth-required' || !lists.size) throw error;
++      log('[Ytm] A further home page was unavailable. Retaining earlier collections.');
++      break;
++    }
++    pages++;
++    for (const shelf of page.sections) {
++      const group = [];
++      for (const entry of shelf.items) {
++        if (entry.kind === 'song') {
++          const { album, artists } = entry.song;
++          if (album.id.startsWith('MPRE') && LIST_ID.test(album.id) && album.name && !fromSongs.has(album.id)) {
++            fromSongs.set(album.id, { ...album, artists, type: 'album', description: shelf.title, fromSong: true });
++          }
++          continue;
++        }
++        const item = entry.collection;
++        if (item.type === 'artist' || item.id === 'LM' || lists.has(item.id)) continue;
++        const card = { ...item, description: shelf.title || 'YouTube Music' };
++        lists.set(item.id, card);
++        group.push(card);
++      }
++      if (group.length) groups.push(group);
++    }
++    cursor = page.continuation;
++    if (!cursor || visited.has(cursor) || now() - started >= 8500) break;
++    visited.add(cursor);
++    if (pages >= 4 && lists.size >= 65 && [...lists.values()].filter(x => x.type === 'album').length >= 10 && lists.has(SUPER_MIX)) break;
++  }
++  let first = lists.get(SUPER_MIX) ?? [...lists.values()].find(x => x.mix && /super\s*mix|超级合辑|超級合輯/i.test(x.name));
++  if (!first && now() - started < 10000) {
++    try {
++      first = superMixCard(await browse({ browseId: 'VL' + SUPER_MIX }));
++    } catch (error) {
++      if (isSignedOut(error) || toErrorResult(error).error.code === 'auth-required') throw error;
++      log('[Ytm] The account did not return a Supermix page.');
++    }
++  }
++  const items = first ? [first] : [];
++  // Surface something from each native heading before a single long shelf fills all 35 places.
++  for (let i = 0; groups.some(g => g.length > i); i++) {
++    for (const group of groups) if (group[i] && group[i].id !== first?.id) items.push(group[i]);
++  }
++  const albums = items.filter(x => x.type === 'album').length;
++  if (!albums) items.splice(Math.min(items.length, 4), 0, ...[...fromSongs.values()].slice(0, 8));
++  log('[Ytm] Home: ' + pages + ' page(s), ' + groups.length + ' shelves, ' + albums + ' album cards, ' +
++    items.filter(x => x.mix).length + ' mixes, Supermix: ' + Boolean(first));
++  return { items };
++}
++
++const readWebShelves = homeSections;
++
++// A shelf by its heading and its entries, in whatever order they come.
++const shelfKey = section => JSON.stringify([
++  section.title,
++  ...section.items.map(item => (item.kind === 'song' ? `song:${item.song.id}` : `${item.collection.type}:${item.collection.id}`)).sort(),
++]);
++
++// `browse` makes one signed-in /browse request as the web client and answers YouTube's raw JSON.
++function createWebExplore({ browse, log = (...args) => console.log(...args), warn = (...args) => console.warn(...args) }) {
++  // The shelves answered since the page was last asked for from its start.
++  let answered = new Set();
++
++  // One page of the explore page's shelves, in the shape of the `explore` operation's answer.
++  // Without `continuation` the page is asked for from its start (the first part of the home
++  // feed); with the `continuation` of an answer, the page after that answer's. The home feed
++  // names its own further part; after its last part, and after each page of LATER_PAGES, the
++  // next page is named here. The answer of the last page has no `continuation`.
++  async function page(continuation) {
++    if (!continuation) answered = new Set();
++    // (An answer that arrives after the page was asked for from its start again is of the read before.)
++    const own = answered;
++    const later = LATER_PAGES.indexOf(continuation);
++    const isFurtherPart = Boolean(continuation) && later < 0;
++    const browseId = later >= 0 ? continuation : HOME;
++    const read = readWebShelves(await browse(isFurtherPart ? { continuation } : { browseId }).catch(error => {
++      // One of the pages after the feed that YouTube will not give (only the feed was read with an
++      // account, 2026-10-08) is passed over: asked for again under the same name it would be
++      // refused again, and the pages after it would never be reached. A sign-in that is no longer
++      // taken and a network that fails are not such an answer.
++      const { code } = toErrorResult(error).error;
++      if (later < 0 || code === 'auth-required' || code === 'network') throw error;
++      warn(`[Ytm] Explore page as the web client (${browseId}) could not be read: ${describeError(error)}; it is passed over`);
++      return {};
++    }));
++    // The home feed names a heading of an earlier part again (measured 2026-10-08 with an account:
++    // one of the three headings of its second part; whether with the same entries was not
++    // measured), and the later pages can hold a shelf of the feed. A shelf with the heading and
++    // the entries of one answered before is not answered again.
++    const sections = read.sections.filter(section => {
++      const key = shelfKey(section);
++      if (own.has(key)) return false;
++      own.add(key);
++      return true;
++    });
++    const next = later >= 0 ? LATER_PAGES[later + 1] : read.continuation ?? LATER_PAGES[0];
++    log(`[Ytm] Explore page as the web client (${browseId}${isFurtherPart ? ', a further part' : ''}): ${sections.length} shelves, ${sections.reduce((sum, section) => sum + section.items.length, 0)} entries; ${read.sections.length - sections.length} shelves met before left out; ${next ? 'a page follows' : 'the last page'}`);
++    return { sections, ...(next ? { continuation: next } : {}) };
++  }
++
++  return { page };
++}
++
++module.exports = { homeRecommendations, createWebExplore, exploreItemFromEntry, readWebShelves };
+ }));
+ //#endregion
+ //#region \0folia-vendor:youtubei.js
+@@ -2101,7 +2214,7 @@
+ 	const { createYtmWebSessionRepository, createYtmWebSignIn, desktopChromeName, guardAccountHeaders } = require_webSignIn();
+ 	const webPages = require_webPages();
+ 	const webSaves = require_webSaves();
+-	const { createWebExplore } = require_webExplore();
++	const { createWebExplore, homeRecommendations } = require_webExplore();
+ 	const songVersion = require_songVersion();
+ 	const YTM_OPERATIONS = Object.freeze([
+ 		"login_status",
+@@ -3046,7 +3159,28 @@
+ 			user_albums: webLibraryPage(ALBUMS_TAB, "album"),
+ 			async explore(params) {
+ 				if (params.continuation !== void 0 && !boundedText(params.continuation, 8192)) throw ytmError("invalid-response", "Invalid page token");
+-				const read = await webExplore.page(params.continuation);
++				if (params.surface === 'recommendations') {
++        return withWeb(web => homeRecommendations(body => browseWeb(web, body), log, now, isSignedOut));
++      }
++      const homeOwner = webRepo.get();
++      const read = await webExplore.page(params.continuation);
++      // Folia's wall stops requesting more once it has enough tiles. Read small groups of
++      // native shelves so song-heavy first pages do not crowd out all recommendations.
++      const visited = new Set([params.continuation]);
++      for (let i = 1; i < 3 && read.continuation && !visited.has(read.continuation)
++        && !read.continuation.startsWith('FEmusic_'); i++) {
++        visited.add(read.continuation);
++        if (homeOwner !== webRepo.get()) throw ytmError('unavailable', 'YouTube Music account changed');
++        try {
++          const more = await webExplore.page(read.continuation);
++          read.sections.push(...more.sections);
++          read.continuation = more.continuation;
++        } catch (error) {
++          if (homeOwner !== webRepo.get() || toErrorResult(error).error.code === 'auth-required' || !read.sections.length) throw error;
++          break;
++        }
++      }
++      
+ 				const rows = await pairedRows(read.sections.flatMap((section) => section.items.filter((item) => item.kind === "song").map((item) => item.song)));
+ 				const sections = read.sections.map((section) => {
+ 					const isFirst = oneRowEach();
+@@ -3075,15 +3209,27 @@
+ 				const id = entityId(params.id);
+ 				if (!id) throw ytmError("invalid-response", "Invalid mix id");
+ 				if (params.videoId !== void 0 && !(typeof params.videoId === "string" && tiles.VIDEO_ID.test(params.videoId))) throw ytmError("invalid-response", "Invalid track id");
+-				const [guest, { YTNodes }] = await Promise.all([guestSession.get(), library()]);
+-				const entries = (await guest.actions.execute("/next", {
+-					playlistId: id,
+-					...params.videoId ? { videoId: params.videoId } : {},
+-					client: "YTMUSIC",
+-					parse: true
+-				})).contents_memo?.getType(YTNodes.PlaylistPanelVideo) ?? [];
+-				const rows = await pairedRows(entries.map((entry) => catalog.songFromQueueItem(entry)).filter(Boolean));
+-				const isSeed = (row) => Boolean(params.videoId) && row.video?.id === params.videoId;
++				const { Parser, YTNodes } = await library();
++      const body = { playlistId: id, ...(params.videoId ? { videoId: params.videoId } : {}) };
++      const readQueue = page => (page.contents_memo?.getType(YTNodes.PlaylistPanelVideo) ?? [])
++        .map(entry => catalog.songFromQueueItem(entry)).filter(Boolean);
++      // A song radio seeded by the FM keeps its public route. Personal lists must use
++      // the signed-in identity even when the same list ID returns a public queue.
++      const personal = id.startsWith('RD') && !id.startsWith('RDAMVM');
++      const songs = personal ? await withWeb(async web => {
++        try {
++          const queue = readQueue(Parser.parseResponse(await askWeb(web, '/next', body)));
++          if (queue.length) return queue;
++        } catch (error) {
++          if (isSignedOut(error) || toErrorResult(error).error.code === 'network') throw error;
++        }
++        const data = await browseWeb(web, { browseId: 'VL' + id });
++        const tracks = playlistPageOf(Parser.parseResponse(data), false, YTNodes).items;
++        if (!tracks.length) throw ytmError('unavailable', 'YouTube Music returned an empty account mix');
++        return tracks;
++      }) : readQueue(await (await guestSession.get()).actions.execute('/next', { ...body, client: 'YTMUSIC', parse: true }));
++      const rows = await pairedRows(songs);
++      const isSeed = (row) => Boolean(params.videoId) && row.video?.id === params.videoId;
+ 				const seedSong = rows.find(isSeed)?.song.id;
+ 				const items = rows.map((row) => isSeed(row) ? { song: row.video } : row).filter((row) => row.song.id !== seedSong).filter(oneRowEach()).map((row) => row.song);
+ 				log(`[Ytm] Mix ${id}: ${items.length} song(s)`);
+@@ -3345,15 +3491,42 @@
+ const AUDIO_PATH = /^([A-Za-z0-9_-]{1,64})\/([a-z]{1,16})$/;
+ /** main 入口。 */
+ function activate(api) {
++    // Only the sealed value produced by api.seal is persisted. The host assigns
++    // this directory to this mod. No claims on the bundled provider's old data.
++    const fsp = require("node:fs");
++    const paths = require("node:path");
++    const dataRoot = api.storage.paths.data;
++    const sessionFile = paths.join(dataRoot, "plus-session.sealed");
++    const sessionKey = "YTM_WEB_SESSION_V1";
++    let closed = false;
++    const plusStore = {
++        get(key) {
++            if (closed || key !== sessionKey) return undefined;
++            try { return fsp.readFileSync(sessionFile, "utf8"); }
++            catch (e) { if (e.code !== "ENOENT") throw e; }
++        },
++        set(key, value) {
++            if (closed || key !== sessionKey) return;
++            if (typeof value !== "string" || !value) throw new TypeError("Invalid sealed session");
++            const temp = sessionFile + "." + require("node:crypto").randomUUID();
++            try {
++                fsp.writeFileSync(temp, value, {flag:"wx",mode:0o600});
++                fsp.renameSync(temp, sessionFile);
++            } finally { fsp.rmSync(temp, {force:true}); }
++        },
++        delete(key) {
++            if (!closed && key === sessionKey) fsp.rmSync(sessionFile, {force:true});
++        }
++    };
+ 	const sandbox = (0, import_sandbox.createYtmSandbox)({
+-		session: api.net.session("folia-ytm-sandbox"),
++		session: api.net.session("sandbox"),
+ 		hidden: (options) => api.windows.hidden(options),
+ 		isAllowed: () => api.windows.mainWindowPresent()
+ 	});
+ 	api.windows.onMainWindowChanged((present) => {
+ 		if (!present) sandbox.destroy();
+ 	});
+-	const network = api.net.session("folia-ytm");
++	const network = api.net.session("music");
+ 	let proxied = null;
+ 	const settle = async () => {
+ 		await bridge.shutdown();
+@@ -3372,7 +3545,7 @@
+ 		work.then(release, release);
+ 	};
+ 	const bridge = (0, import_ytmApiBridge.createYtmApiBridge)({
+-		store: api.legacy.store,
++		store: plusStore,
+ 		safeStorage: sealAsSafeStorage(api.seal),
+ 		fetch: async (input, init) => {
+ 			proxied ??= network.setProxy({ mode: "system" }).catch(() => {});
+@@ -3393,7 +3566,7 @@
+ 		},
+ 		evaluate: (code) => sandbox.evaluate(code),
+ 		language: () => api.host.locale,
+-		signInFolder: () => api.paths.legacy("ytm-sign-in"),
++		signInFolder: () => paths.join(dataRoot, "plus-sign-in"),
+ 		audioUrl: (videoId, level, key) => `${api.media.url("audio", `${videoId}/${level}`)}?once=${encodeURIComponent(key)}`,
+ 		onSignInWork: holdQuitFor
+ 	});
+@@ -3409,6 +3582,7 @@
+ 	});
+ 	api.rpc.handle("request", (operation, params) => bridge.request(String(operation), params && typeof params === "object" ? params : {}));
+ 	api.onBeforeUnload(async () => {
++        closed = true;
+ 		sandbox.destroy();
+ 		await settle();
+ 	});
